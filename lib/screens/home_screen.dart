@@ -2,34 +2,21 @@ import 'package:flutter/material.dart';
 import 'home/guardian_home_screen.dart';
 import 'home/school_home_screen.dart';
 import 'home/staff_home_screen.dart';
+import '../models/user_model.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({Key? key}) : super(key: key);
-
-  @override
-  State<HomeScreen> createState() => _HomeScreenState();
-}
-
-class _HomeScreenState extends State<HomeScreen> {
-  String _role = 'guardian';
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is String) {
-      _role = args;
-    }
-  }
+class HomeScreen extends StatelessWidget {
+  final UserRole userRole;
+  
+  const HomeScreen({Key? key, required this.userRole}) : super(key: key);
 
   @override
   Widget build(BuildContext context) {
-    switch (_role) {
-      case 'school':
+    switch (userRole) {
+      case UserRole.school:
         return const SchoolHomeScreen();
-      case 'staff':
+      case UserRole.staff:
         return const StaffHomeScreen();
-      case 'guardian':
+      case UserRole.guardian:
       default:
         return const GuardianHomeScreen();
     }

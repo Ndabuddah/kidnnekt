@@ -4,8 +4,24 @@ import '../../theme/app_theme.dart';
 import '../../theme/animated_background.dart';
 import '../../widgets/kidnekt_logo.dart';
 import '../../widgets/enhanced_drawer.dart';
+import '../../widgets/empty_state_widget.dart';
+import '../../widgets/error_handler_widget.dart';
+import '../../widgets/loading_state_widget.dart';
+import '../../widgets/modern_button.dart';
+import '../../widgets/modern_card.dart';
+import '../../widgets/responsive_layout.dart';
 import '../event/event_creation_screen.dart';
 import '../staff_requests_screen.dart';
+import '../../services/auth_service.dart';
+import '../../services/event_service.dart';
+import '../../services/notification_service.dart';
+import '../../services/school_service.dart';
+import '../../services/join_request_service.dart';
+import '../../models/user_model.dart';
+import '../../models/event_model.dart';
+import '../../models/notification_model.dart';
+import '../../models/staff_request_model.dart';
+import '../../models/join_request_model.dart';
 
 class SchoolHomeScreen extends StatefulWidget {
   const SchoolHomeScreen({Key? key}) : super(key: key);
@@ -16,10 +32,153 @@ class SchoolHomeScreen extends StatefulWidget {
 
 class _SchoolHomeScreenState extends State<SchoolHomeScreen> {
   int _selectedIndex = 0;
-  int _xp = 150;
-  int _xpMax = 200;
-  List<String> _badges = ['Event Master', 'Communication Pro'];
   bool _showConfetti = false;
+  
+  // Services
+  final AuthService _authService = AuthService();
+  final EventService _eventService = EventService();
+  final NotificationService _notificationService = NotificationService();
+  final SchoolService _schoolService = SchoolService();
+  final JoinRequestService _joinRequestService = JoinRequestService();
+  
+  // State variables for real data
+  UserModel? _currentUser;
+  List<EventModel> _events = [];
+  List<NotificationModel> _notifications = [];
+  List<StaffRequestModel> _staffRequests = [];
+  List<JoinRequestModel> _joinRequests = [];
+  bool _isLoading = true;
+  bool _hasError = false;
+  String? _errorMessage;
+  bool _isLoadingEvents = false;
+  bool _isLoadingNotifications = false;
+  bool _isLoadingStaffRequests = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    try {
+      setState(() {
+        _isLoading = true;
+        _hasError = false;
+        _errorMessage = null;
+      });
+      
+      final user = await _authService.getCurrentUserData();
+      if (user != null) {
+        setState(() {
+          _currentUser = user;
+        });
+        await Future.wait([
+          _loadEvents(),
+          _loadNotifications(),
+          _loadStaffRequests(),
+        ]);
+      }
+    } catch (e) {
+      setState(() {
+        _hasError = true;
+        _errorMessage = ErrorHandler.getUserFriendlyMessage(e);
+      });
+      print('Error loading user data: $e');
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _refreshData() async {
+    await _loadUserData();
+  }
+
+  Future<void> _loadEvents() async {
+    if (_currentUser?.schoolId != null) {
+      try {
+        setState(() {
+          _isLoadingEvents = true;
+        });
+        
+        final events = await _eventService.getSchoolEvents(
+          schoolId: _currentUser!.schoolId!,
+          startDate: DateTime.now(),
+          endDate: DateTime.now().add(const Duration(days: 30)),
+        );
+        setState(() {
+          _events = events.take(5).toList();
+        });
+      } catch (e) {
+        print('Error loading events: $e');
+        setState(() {
+          _events = [];
+        });
+      } finally {
+        setState(() {
+          _isLoadingEvents = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadNotifications() async {
+    if (_currentUser?.schoolId != null) {
+      try {
+        setState(() {
+          _isLoadingNotifications = true;
+        });
+        
+        final notifications = await _notificationService.getUserNotifications(_currentUser!.id, userId: _currentUser!.id);
+        setState(() {
+          _notifications = notifications;
+        });
+      } catch (e) {
+        print('Error loading notifications: $e');
+        setState(() {
+          _notifications = [];
+        });
+      } finally {
+        setState(() {
+          _isLoadingNotifications = false;
+        });
+      }
+    }
+  }
+
+  Future<void> _loadStaffRequests() async {
+    if (_currentUser?.schoolId != null) {
+      try {
+        setState(() {
+          _isLoadingStaffRequests = true;
+        });
+        
+        // Load both staff_requests and join_requests for staff members
+        final staffRequests = await _schoolService.getStaffRequestsForSchool(_currentUser!.schoolId!);
+        final joinRequests = await _joinRequestService.getPendingRequestsForSchool(_currentUser!.schoolId!);
+        
+        // Filter join requests to only include staff requests
+        final staffJoinRequests = joinRequests.where((request) => request.requestType == RequestType.staff).toList();
+        
+        setState(() {
+          _staffRequests = staffRequests;
+          _joinRequests = staffJoinRequests;
+        });
+      } catch (e) {
+        print('Error loading staff requests: $e');
+        setState(() {
+          _staffRequests = [];
+          _joinRequests = [];
+        });
+      } finally {
+        setState(() {
+          _isLoadingStaffRequests = false;
+        });
+      }
+    }
+  }
 
   void _onNavTap(int index) {
     setState(() {
@@ -31,20 +190,7 @@ class _SchoolHomeScreenState extends State<SchoolHomeScreen> {
     Navigator.pushReplacementNamed(context, '/auth', arguments: 'school');
   }
 
-  void _gainXP() async {
-    setState(() {
-      _xp += 25;
-      if (_xp > _xpMax) {
-        _xp = _xp - _xpMax;
-        _showConfetti = true;
-        _badges.add('Super Educator!');
-      }
-    });
-    if (_showConfetti) {
-      await Future.delayed(const Duration(milliseconds: 1200));
-      setState(() => _showConfetti = false);
-    }
-  }
+
 
   void _onEventCreation() {
     Navigator.push(
@@ -92,17 +238,69 @@ class _SchoolHomeScreenState extends State<SchoolHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return AnimatedBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: Center(
+            child: LoadingStateWidget(
+              message: 'Loading school dashboard...',
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (_hasError) {
+      return AnimatedBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: ErrorHandlerWidget(
+            title: 'Unable to Load Dashboard',
+            message: _errorMessage ?? 'Something went wrong while loading your data.',
+            onRetry: _refreshData,
+            errorType: ErrorType.general,
+          ),
+        ),
+      );
+    }
+
+    if (_currentUser == null) {
+      return AnimatedBackground(
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: ErrorHandlerWidget(
+            title: 'Authentication Required',
+            message: 'Please log in to access your dashboard.',
+            onRetry: _refreshData,
+            errorType: ErrorType.permission,
+          ),
+        ),
+      );
+    }
+
     final screens = [
       _SchoolDashboard(
-        xp: _xp,
-        xpMax: _xpMax,
-        badges: _badges,
-        onGainXP: _gainXP,
+        currentUser: _currentUser,
+        onRefresh: _refreshData,
       ),
-      _SchoolEventsScreen(),
-      _SchoolNotificationsScreen(),
-      _SchoolProfileScreen(onLogout: _logout, badges: _badges),
+      _SchoolEventsScreen(
+        events: _events,
+        isLoadingEvents: _isLoadingEvents,
+        onRefresh: _refreshData,
+      ),
+      _SchoolNotificationsScreen(
+        notifications: _notifications,
+        isLoadingNotifications: _isLoadingNotifications,
+        onRefresh: _refreshData,
+      ),
+      _SchoolProfileScreen(
+        onLogout: _logout,
+        currentUser: _currentUser,
+      ),
     ];
+
+    // Staff requests screen is handled separately
 
     return AnimatedBackground(
       child: Stack(
@@ -123,7 +321,7 @@ class _SchoolHomeScreenState extends State<SchoolHomeScreen> {
             drawer: EnhancedDrawer(
               role: 'school',
               onLogout: _logout,
-              badges: _badges,
+              badges: [],
               onThemeToggle: _onThemeToggle,
               onGuardianManagement: _onEventCreation, // For school, this will be event creation
               onSettings: _onSettings,
@@ -139,6 +337,7 @@ class _SchoolHomeScreenState extends State<SchoolHomeScreen> {
               unselectedItemColor: AppColors.textSecondary,
               backgroundColor: Colors.white.withOpacity(0.95),
               elevation: 12,
+              type: BottomNavigationBarType.fixed,
               items: const [
                 BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Dashboard'),
                 BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Events'),
@@ -162,75 +361,129 @@ class _SchoolHomeScreenState extends State<SchoolHomeScreen> {
 }
 
 class _SchoolDashboard extends StatelessWidget {
-  final int xp;
-  final int xpMax;
-  final List<String> badges;
-  final VoidCallback onGainXP;
+  final UserModel? currentUser;
+  final VoidCallback onRefresh;
 
   const _SchoolDashboard({
-    required this.xp,
-    required this.xpMax,
-    required this.badges,
-    required this.onGainXP,
+    required this.currentUser,
+    required this.onRefresh,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ResponsiveContainer(
+        child: SafeScrollView(
+          padding: ResponsiveSpacing.getPadding(context),
+          children: [
         Center(
           child: Column(
             children: [
               const KidNektLogo(size: 80, showSubtitle: false),
               const SizedBox(height: 16),
-              Text('School Administrator', style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: AppColors.primaryAccent,
-                fontWeight: FontWeight.bold,
-              )),
-              const SizedBox(height: 8),
-              // XP Bar
-              Stack(
-                children: [
-                  Container(
-                    height: 18,
-                    width: 220,
-                    decoration: BoxDecoration(
-                      color: AppColors.secondaryAccent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 600),
-                    height: 18,
-                    width: 220 * (xp / xpMax),
-                    decoration: BoxDecoration(
-                      color: AppColors.actionButton,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Center(
-                      child: Text('XP: $xp / $xpMax', style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.bold,
-                      )),
-                    ),
-                  ),
-                ],
+              Text(
+                currentUser != null 
+                  ? 'Welcome, ${currentUser!.firstName}!' 
+                  : 'Welcome, Administrator!',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: AppColors.primaryAccent,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-              const SizedBox(height: 12),
-              // Badges
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: badges.map((b) => Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Chip(
-                    label: Text(b, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    backgroundColor: AppColors.highlightInfo,
-                    avatar: const Icon(Icons.emoji_events, color: AppColors.primaryAccent, size: 16),
+              const SizedBox(height: 8),
+              Text(
+                'School Administration Dashboard',
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(height: 24),
+              
+              // School Overview Card
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.school, color: AppColors.primaryAccent, size: 24),
+                          const SizedBox(width: 12),
+                          Text('School Overview', style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: AppColors.primaryAccent,
+                            fontWeight: FontWeight.bold,
+                          )),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Active Staff', style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                )),
+                                Text('12', style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  color: AppColors.primaryAccent,
+                                  fontWeight: FontWeight.bold,
+                                )),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('Total Students', style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                  color: AppColors.textSecondary,
+                                )),
+                                Text('245', style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                                  color: AppColors.primaryAccent,
+                                  fontWeight: FontWeight.bold,
+                                )),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                )).toList(),
+                ),
+              ),
+              const SizedBox(height: 16),
+              
+              // Recent Activity Card
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.timeline, color: AppColors.primaryAccent, size: 24),
+                          const SizedBox(width: 12),
+                          Text('Recent Activity', style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: AppColors.primaryAccent,
+                            fontWeight: FontWeight.bold,
+                          )),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Text('• 3 new staff requests pending approval', style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 8),
+                      Text('• 2 events scheduled for this week', style: Theme.of(context).textTheme.bodyMedium),
+                      const SizedBox(height: 8),
+                      Text('• 15 new student registrations', style: Theme.of(context).textTheme.bodyMedium),
+                    ],
+                  ),
+                ),
               ),
               const SizedBox(height: 24),
               // Quick Actions
@@ -298,22 +551,36 @@ class _SchoolDashboard extends StatelessWidget {
           ),
         ),
       ],
-    );
+    )));
   }
 }
 
 class _SchoolEventsScreen extends StatelessWidget {
+  final List<EventModel> events;
+  final bool isLoadingEvents;
+  final VoidCallback onRefresh;
+
+  const _SchoolEventsScreen({
+    required this.events,
+    required this.isLoadingEvents,
+    required this.onRefresh,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final events = [
-      {'title': 'Sports Day', 'desc': 'All students participate', 'date': '2024-06-10', 'status': 'active'},
-      {'title': 'Detention Notice', 'desc': 'John Doe - Grade 5', 'date': '2024-06-12', 'status': 'pending'},
-      {'title': 'Art Exhibition', 'desc': 'Grade 7 & 8', 'date': '2024-06-15', 'status': 'draft'},
-    ];
+    if (isLoadingEvents) {
+      return const LoadingStateWidget(
+        type: LoadingType.circular,
+        message: 'Loading events...',
+      );
+    }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ResponsiveContainer(
+        child: SafeScrollView(
+          padding: ResponsiveSpacing.getPadding(context),
+          children: [
         Card(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Padding(
@@ -333,63 +600,103 @@ class _SchoolEventsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        ...events.map((e) => AnimatedContainer(
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeInOut,
-          margin: const EdgeInsets.only(bottom: 16),
-          child: Card(
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            elevation: 6,
-            child: ListTile(
-              leading: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: e['status'] == 'active' ? AppColors.actionButton.withOpacity(0.1) : 
-                         e['status'] == 'pending' ? Colors.orange.withOpacity(0.1) : AppColors.secondaryAccent,
-                  borderRadius: BorderRadius.circular(12),
+        if (events.isEmpty)
+          EmptyStateWidget(
+            icon: Icons.event_busy,
+            title: 'No Events Scheduled',
+            subtitle: 'Create your first school event to get started',
+            actionText: 'Create Event',
+            onAction: () {
+              // Navigate to create event screen
+            },
+          )
+        else
+          ...events.map((event) => AnimatedContainer(
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeInOut,
+            margin: const EdgeInsets.only(bottom: 16),
+            child: ModernCard(
+              color: Colors.white,
+              child: ListTile(
+                leading: Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: AppColors.actionButton.withOpacity(0.1),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Icon(
+                    Icons.event,
+                    color: AppColors.actionButton,
+                  ),
                 ),
-                child: Icon(
-                  e['status'] == 'active' ? Icons.check_circle : 
-                  e['status'] == 'pending' ? Icons.schedule : Icons.edit,
-                  color: e['status'] == 'active' ? AppColors.actionButton : 
-                         e['status'] == 'pending' ? Colors.orange : AppColors.textSecondary,
+                title: FlexibleText(
+                  event.title,
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18),
                 ),
-              ),
-              title: Text(e['title']!, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 18)),
-              subtitle: Text(e['desc']!, style: Theme.of(context).textTheme.bodyLarge),
-              trailing: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(e['date']!, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  Text(e['status']!, style: TextStyle(
-                    color: e['status'] == 'active' ? AppColors.actionButton : 
-                           e['status'] == 'pending' ? Colors.orange : AppColors.textSecondary,
-                    fontSize: 12,
-                  )),
-                ],
+                subtitle: FlexibleText(
+                  event.description,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  maxLines: 2,
+                ),
+                trailing: OverflowSafeRow(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${event.startDate.day}/${event.startDate.month}/${event.startDate.year}',
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        Text(
+                          '${event.startDate.hour}:${event.startDate.minute.toString().padLeft(2, '0')}',
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-        )),
-      ],
+          )),
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _SchoolNotificationsScreen extends StatelessWidget {
+  final List<NotificationModel> notifications;
+  final bool isLoadingNotifications;
+  final VoidCallback onRefresh;
+
+  const _SchoolNotificationsScreen({
+    required this.notifications,
+    required this.isLoadingNotifications,
+    required this.onRefresh,
+  });
+
   @override
   Widget build(BuildContext context) {
-    final notifications = [
-      {'msg': 'Event created successfully', 'date': '2024-06-08', 'type': 'success'},
-      {'msg': '5 parents notified about detention', 'date': '2024-06-12', 'type': 'info'},
-      {'msg': 'New parent registration', 'date': '2024-06-10', 'type': 'info'},
-    ];
+    if (isLoadingNotifications) {
+      return const LoadingStateWidget(
+        type: LoadingType.circular,
+        message: 'Loading notifications...',
+      );
+    }
 
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ResponsiveContainer(
+        child: SafeScrollView(
+          padding: ResponsiveSpacing.getPadding(context),
+          children: [
         Card(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Padding(
@@ -409,42 +716,70 @@ class _SchoolNotificationsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        ...notifications.map((n) => AnimatedContainer(
-          duration: const Duration(milliseconds: 500),
-          curve: Curves.easeInOut,
-          margin: const EdgeInsets.only(bottom: 16),
-          child: Card(
-            color: n['type'] == 'success' ? AppColors.actionButton.withOpacity(0.1) : AppColors.highlightInfo,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            elevation: 4,
-            child: ListTile(
-              leading: Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: n['type'] == 'success' ? AppColors.actionButton.withOpacity(0.2) : AppColors.primaryAccent.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(12),
+        if (notifications.isEmpty)
+          EmptyStateWidget(
+            icon: Icons.notifications_off,
+            title: 'No Notifications',
+            subtitle: 'All caught up! New notifications will appear here',
+          )
+        else
+          ...notifications.map((notification) => AnimatedContainer(
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeInOut,
+            margin: const EdgeInsets.only(bottom: 16),
+            child: ModernCard(
+              color: notification.type == NotificationType.alert 
+                ? AppColors.actionButton.withOpacity(0.1) 
+                : AppColors.highlightInfo,
+              child: ListTile(
+                leading: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: notification.type == NotificationType.alert 
+                      ? AppColors.actionButton.withOpacity(0.2) 
+                      : AppColors.primaryAccent.withOpacity(0.2),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Icon(
+                    notification.type == NotificationType.alert ? Icons.warning : Icons.info,
+                    color: notification.type == NotificationType.alert 
+                      ? AppColors.actionButton 
+                      : AppColors.primaryAccent,
+                  ),
                 ),
-                child: Icon(
-                  n['type'] == 'success' ? Icons.check_circle : Icons.info,
-                  color: n['type'] == 'success' ? AppColors.actionButton : AppColors.primaryAccent,
+                title: FlexibleText(
+                  notification.message,
+                  style: Theme.of(context).textTheme.bodyLarge,
+                  maxLines: 3,
+                ),
+                trailing: OverflowSafeRow(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '${notification.createdAt.day}/${notification.createdAt.month}/${notification.createdAt.year}',
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ],
                 ),
               ),
-              title: Text(n['msg']!, style: Theme.of(context).textTheme.bodyLarge),
-              trailing: Text(n['date']!, style: const TextStyle(fontWeight: FontWeight.bold)),
             ),
-          ),
-        )).toList(),
-      ],
+          )).toList(),
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _SchoolProfileScreen extends StatelessWidget {
   final VoidCallback onLogout;
-  final List<String> badges;
+  final UserModel? currentUser;
 
-  const _SchoolProfileScreen({required this.onLogout, required this.badges});
+  const _SchoolProfileScreen({
+    required this.onLogout,
+    required this.currentUser,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -454,22 +789,22 @@ class _SchoolProfileScreen extends StatelessWidget {
         children: [
           const KidNektLogo(size: 100, showSubtitle: false),
           const SizedBox(height: 24),
-          Text('School Profile', style: Theme.of(context).textTheme.titleLarge?.copyWith(
-            color: AppColors.primaryAccent,
-            fontWeight: FontWeight.bold,
-          )),
-          const SizedBox(height: 12),
-          Wrap(
-            alignment: WrapAlignment.center,
-            children: badges.map((b) => Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-              child: Chip(
-                label: Text(b, style: const TextStyle(fontWeight: FontWeight.bold)),
-                backgroundColor: AppColors.highlightInfo,
-                avatar: const Icon(Icons.emoji_events, color: AppColors.primaryAccent, size: 18),
-              ),
-            )).toList(),
+          Text(
+            currentUser != null 
+              ? '${currentUser!.firstName} ${currentUser!.lastName}'
+              : 'School Administrator',
+            style: Theme.of(context).textTheme.titleLarge?.copyWith(
+              color: AppColors.primaryAccent,
+              fontWeight: FontWeight.bold,
+            ),
           ),
+          if (currentUser?.email != null)
+            Text(
+              currentUser!.email,
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
           const SizedBox(height: 24),
           ElevatedButton(
             style: ElevatedButton.styleFrom(

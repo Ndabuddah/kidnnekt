@@ -24,6 +24,8 @@ class ChildModel {
   final DateTime dateOfBirth;
   final ChildGrade grade;
   final String schoolId;
+  final String? gradeId; // Reference to the specific grade model
+  final String? classId; // Reference to the specific class model
   final String parentId; // Reference to the guardian/parent user
   final String parentEmail;
   final String? allergies;
@@ -44,6 +46,8 @@ class ChildModel {
     required this.dateOfBirth,
     required this.grade,
     required this.schoolId,
+    this.gradeId,
+    this.classId,
     required this.parentId,
     required this.parentEmail,
     this.allergies,
@@ -66,6 +70,8 @@ class ChildModel {
       'dateOfBirth': Timestamp.fromDate(dateOfBirth),
       'grade': grade.toString().split('.').last,
       'schoolId': schoolId,
+      'gradeId': gradeId,
+      'classId': classId,
       'parentId': parentId,
       'parentEmail': parentEmail,
       'allergies': allergies,
@@ -92,6 +98,8 @@ class ChildModel {
         orElse: () => ChildGrade.kindergarten,
       ),
       schoolId: map['schoolId'] ?? '',
+      gradeId: map['gradeId'],
+      classId: map['classId'],
       parentId: map['parentId'] ?? '',
       parentEmail: map['parentEmail'] ?? '',
       allergies: map['allergies'],

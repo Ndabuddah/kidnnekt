@@ -70,7 +70,7 @@ class NotificationService {
   }
 
   // Get notifications for a user
-  Future<List<NotificationModel>> getUserNotifications({
+  Future<List<NotificationModel>> getUserNotifications(String id, {
     required String userId,
     bool? isRead,
     int limit = 50,

@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../models/staff_request_model.dart';
+import '../models/join_request_model.dart';
 import '../models/user_model.dart';
 import '../services/staff_service.dart';
 import '../services/school_service.dart';
+import '../services/join_request_service.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 class StaffRequestsScreen extends StatefulWidget {
@@ -15,8 +17,10 @@ class StaffRequestsScreen extends StatefulWidget {
 class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
   final StaffService _staffService = StaffService();
   final SchoolService _schoolService = SchoolService();
+  final JoinRequestService _joinRequestService = JoinRequestService();
   final AuthService _authService = AuthService();
-  List<StaffRequestModel> _requests = [];
+  List<StaffRequestModel> _staffRequests = [];
+  List<JoinRequestModel> _joinRequests = [];
   bool _isLoading = true;
   String? _schoolId;
 
@@ -33,10 +37,18 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
         // Get school ID from user data
         final userData = await _authService.getCurrentUserData();
         if (userData != null && userData.role == UserRole.school) {
-          _schoolId = user.uid; // Assuming school admin's user ID is the school ID
-          final requests = await _schoolService.getStaffRequestsForSchool(_schoolId!);
+          _schoolId = userData.schoolId ?? user.uid; // Use schoolId from user data or fallback to user ID
+          
+          // Load both staff_requests and join_requests
+          final staffRequests = await _schoolService.getStaffRequestsForSchool(_schoolId!);
+          final joinRequests = await _joinRequestService.getPendingRequestsForSchool(_schoolId!);
+          
+          // Filter join requests to only include staff requests
+          final staffJoinRequests = joinRequests.where((request) => request.requestType == RequestType.staff).toList();
+          
           setState(() {
-            _requests = requests;
+            _staffRequests = staffRequests;
+            _joinRequests = staffJoinRequests;
             _isLoading = false;
           });
         }
@@ -281,6 +293,158 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
     return '${date.day}/${date.month}/${date.year}';
   }
 
+  Future<void> _approveJoinRequest(JoinRequestModel request) async {
+    try {
+      final user = _authService.currentUser;
+      if (user != null) {
+        await _joinRequestService.approveRequest(request.id, user.uid);
+        await _loadRequests(); // Refresh the list
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Join request approved')),
+        );
+      }
+    } catch (e) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error approving request: $e')),
+      );
+    }
+  }
+
+  Future<void> _rejectJoinRequest(JoinRequestModel request) async {
+    final reason = await _showRejectDialog();
+    if (reason != null && reason.isNotEmpty) {
+      try {
+        final user = _authService.currentUser;
+        if (user != null) {
+          await _joinRequestService.rejectRequest(request.id, user.uid, reason);
+          await _loadRequests(); // Refresh the list
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Join request rejected')),
+          );
+        }
+      } catch (e) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error rejecting request: $e')),
+        );
+      }
+    }
+  }
+
+  Widget _buildJoinRequestCard(JoinRequestModel request) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 30,
+                  backgroundColor: AppColors.primaryAccent,
+                  child: Text(
+                    request.fullName.isNotEmpty ? request.fullName[0].toUpperCase() : 'U',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        request.fullName,
+                        style: const TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _getJoinRequestStatusColor(request.status),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Text(
+                          request.status.toString().split('.').last.toUpperCase(),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            _buildInfoRow('Email', request.userEmail),
+            _buildInfoRow('Role', 'Staff'),
+            _buildInfoRow('Request Type', 'Join Request (Signup)'),
+            _buildInfoRow('Submitted', _formatDate(request.createdAt)),
+            if (request.status == RequestStatus.pending) ...[
+               SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _rejectJoinRequest(request),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.red,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Reject'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () => _approveJoinRequest(request),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppColors.actionButton,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      child: const Text('Approve'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Color _getJoinRequestStatusColor(RequestStatus status) {
+    switch (status) {
+      case RequestStatus.pending:
+        return Colors.orange;
+      case RequestStatus.approved:
+        return AppColors.actionButton;
+      case RequestStatus.rejected:
+        return Colors.red;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -292,7 +456,7 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
-          : _requests.isEmpty
+          : (_staffRequests.isEmpty && _joinRequests.isEmpty)
               ? Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -325,9 +489,13 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
                   onRefresh: _loadRequests,
                   child: ListView.builder(
                     padding: const EdgeInsets.all(16),
-                    itemCount: _requests.length,
+                    itemCount: _staffRequests.length + _joinRequests.length,
                     itemBuilder: (context, index) {
-                      return _buildRequestCard(_requests[index]);
+                      if (index < _staffRequests.length) {
+                        return _buildRequestCard(_staffRequests[index]);
+                      } else {
+                        return _buildJoinRequestCard(_joinRequests[index - _staffRequests.length]);
+                      }
                     },
                   ),
                 ),

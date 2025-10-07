@@ -156,7 +156,7 @@ class _OnboardPage extends StatelessWidget {
         children: [
           SizedBox(
             height: 160,
-            child: Lottie.asset(lottie, repeat: true), // Placeholder path
+            child: Lottie.asset(lottie, repeat: true),
           ),
           const SizedBox(height: 16),
           Text(emoji, style: const TextStyle(fontSize: 40)),
@@ -173,4 +173,4 @@ class _OnboardPage extends StatelessWidget {
       ),
     );
   }
-} 
+}

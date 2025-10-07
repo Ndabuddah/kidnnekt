@@ -4,11 +4,21 @@ import '../../theme/app_theme.dart';
 import '../../theme/animated_background.dart';
 import '../../widgets/kidnekt_logo.dart';
 import '../../widgets/enhanced_drawer.dart';
+import '../../widgets/empty_state_widget.dart';
+import '../../widgets/error_handler_widget.dart';
+import '../../widgets/loading_state_widget.dart';
+import '../../widgets/modern_button.dart';
+import '../../widgets/modern_card.dart';
+import '../../widgets/responsive_layout.dart';
 import '../../models/staff_request_model.dart';
 import '../../models/school_model.dart';
+import '../../models/user_model.dart';
+import '../../models/notification_model.dart';
 import '../../services/staff_service.dart';
 import '../../services/school_service.dart';
 import '../../services/auth_service.dart';
+import '../../services/notification_service.dart';
+import '../event_management_screen.dart';
 
 class StaffHomeScreen extends StatefulWidget {
   const StaffHomeScreen({Key? key}) : super(key: key);
@@ -19,10 +29,112 @@ class StaffHomeScreen extends StatefulWidget {
 
 class _StaffHomeScreenState extends State<StaffHomeScreen> {
   int _selectedIndex = 0;
-  int _xp = 75;
-  int _xpMax = 200;
-  List<String> _badges = ['New Staff'];
   bool _showConfetti = false;
+  
+  // Services
+  final AuthService _authService = AuthService();
+  final NotificationService _notificationService = NotificationService();
+  final StaffService _staffService = StaffService();
+  
+  // State variables for real data
+  UserModel? _currentUser;
+  List<NotificationModel> _notifications = [];
+  List<StaffRequestModel> _staffRequests = [];
+  bool _isLoading = true;
+  
+  // Error handling and loading states
+  bool _hasError = false;
+  String _errorMessage = '';
+  bool _isLoadingNotifications = false;
+  bool _isLoadingStaffRequests = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadUserData();
+  }
+
+  Future<void> _refreshData() async {
+    setState(() {
+      _hasError = false;
+      _errorMessage = '';
+    });
+    await _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    setState(() {
+      _isLoading = true;
+      _hasError = false;
+      _errorMessage = '';
+    });
+    
+    try {
+      final user = await _authService.getCurrentUserData();
+      if (user != null) {
+        setState(() {
+          _currentUser = user;
+        });
+        await Future.wait([
+          _loadNotifications(),
+          _loadStaffRequests(),
+        ]);
+      }
+    } catch (e) {
+      setState(() {
+        _hasError = true;
+        _errorMessage = 'Failed to load user data: ${e.toString()}';
+      });
+    } finally {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _loadNotifications() async {
+    setState(() {
+      _isLoadingNotifications = true;
+    });
+    
+    try {
+      if (_currentUser?.schoolId != null) {
+        final notifications = await _notificationService.getUserNotifications(_currentUser!.id, userId: _currentUser!.id);
+        setState(() {
+          _notifications = notifications;
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _notifications = [];
+      });
+    } finally {
+      setState(() {
+        _isLoadingNotifications = false;
+      });
+    }
+  }
+
+  Future<void> _loadStaffRequests() async {
+    setState(() {
+      _isLoadingStaffRequests = true;
+    });
+    
+    try {
+      final requests = await _staffService.getStaffRequestsByUserId(_currentUser!.id);
+      setState(() {
+        _staffRequests = requests;
+      });
+    } catch (e) {
+      setState(() {
+        _staffRequests = [];
+      });
+    } finally {
+      setState(() {
+        _isLoadingStaffRequests = false;
+      });
+    }
+  }
 
   void _onNavTap(int index) {
     setState(() {
@@ -34,20 +146,7 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
     Navigator.pushReplacementNamed(context, '/auth', arguments: 'staff');
   }
 
-  void _gainXP() async {
-    setState(() {
-      _xp += 25;
-      if (_xp > _xpMax) {
-        _xp = _xp - _xpMax;
-        _showConfetti = true;
-        _badges.add('Active Staff!');
-      }
-    });
-    if (_showConfetti) {
-      await Future.delayed(const Duration(milliseconds: 1200));
-      setState(() => _showConfetti = false);
-    }
-  }
+
 
   void _onThemeToggle() {
     ScaffoldMessenger.of(context).showSnackBar(
@@ -91,70 +190,167 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final screens = [
-      _StaffDashboard(
-        xp: _xp,
-        xpMax: _xpMax,
-        badges: _badges,
-        onGainXP: _gainXP,
-      ),
-      _StaffRequestsScreen(),
-      _StaffNotificationsScreen(),
-      _StaffProfileScreen(onLogout: _logout, badges: _badges),
-    ];
+    if (_isLoading) {
+      return const LoadingStateWidget(
+        type: LoadingType.circular,
+        message: 'Loading staff dashboard...',
+      );
+    }
 
-    return AnimatedBackground(
-      child: Stack(
-        children: [
-          Scaffold(
-            backgroundColor: Colors.transparent,
-            appBar: AppBar(
-              backgroundColor: Colors.transparent,
-              elevation: 0,
-              title: const KidNektLogoSmall(size: 32, color: Colors.white),
-              actions: [
-                IconButton(
-                  icon: const Icon(Icons.notifications, color: Colors.white),
-                  onPressed: () => _onNavTap(2),
-                ),
-              ],
+    if (_hasError) {
+      return ErrorHandlerWidget(
+        errorType: _errorMessage.contains('auth') ? ErrorType.permission : ErrorType.general,
+        title: 'Unable to Load Dashboard',
+        message: _errorMessage,
+        onRetry: _refreshData,
+      );
+    }
+
+    return ErrorBoundary(
+      child: Builder(
+        builder: (context) {
+          final screens = [
+            _StaffDashboard(
+              currentUser: _currentUser,
+              onRefresh: _refreshData,
             ),
-            drawer: EnhancedDrawer(
-              role: 'staff',
+            _currentUser?.schoolId != null 
+              ? EventManagementScreen(
+                  schoolId: _currentUser!.schoolId!,
+                  userId: _currentUser!.id,
+                )
+              : const _NoSchoolEventsScreen(),
+            _StaffRequestsScreen(
+              staffRequests: _staffRequests,
+              isLoadingStaffRequests: _isLoadingStaffRequests,
+              onRefresh: _refreshData,
+            ),
+            _StaffNotificationsScreen(
+              notifications: _notifications,
+              isLoadingNotifications: _isLoadingNotifications,
+              onRefresh: _refreshData,
+            ),
+            _StaffProfileScreen(
               onLogout: _logout,
-              badges: _badges,
-              onThemeToggle: _onThemeToggle,
-              onGuardianManagement: _onStaffManagement,
-              onSettings: _onSettings,
-              onSupport: _onSupport,
-              onAbout: _onAbout,
-              onPrivacyPolicy: _onPrivacyPolicy,
+              currentUser: _currentUser,
             ),
-            body: screens[_selectedIndex],
-            bottomNavigationBar: BottomNavigationBar(
-              currentIndex: _selectedIndex,
-              onTap: _onNavTap,
-              selectedItemColor: AppColors.primaryAccent,
-              unselectedItemColor: AppColors.textSecondary,
-              backgroundColor: Colors.white.withOpacity(0.95),
-              elevation: 12,
-              type: BottomNavigationBarType.fixed,
-              items: const [
-                BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Dashboard'),
-                BottomNavigationBarItem(icon: Icon(Icons.send), label: 'Requests'),
-                BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Notifications'),
-                BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+          ];
+
+          return AnimatedBackground(
+            child: Stack(
+              children: [
+                Scaffold(
+                  backgroundColor: Colors.transparent,
+                  appBar: AppBar(
+                    backgroundColor: Colors.transparent,
+                    elevation: 0,
+                    title: const KidNektLogoSmall(size: 32, color: Colors.white),
+                    actions: [
+                      IconButton(
+                        icon: const Icon(Icons.notifications, color: Colors.white),
+                        onPressed: () => _onNavTap(2),
+                      ),
+                    ],
+                  ),
+                  drawer: EnhancedDrawer(
+                    role: 'staff',
+                    onLogout: _logout,
+                    badges: [],
+                    onThemeToggle: _onThemeToggle,
+                    onGuardianManagement: _onStaffManagement,
+                    onSettings: _onSettings,
+                    onSupport: _onSupport,
+                    onAbout: _onAbout,
+                    onPrivacyPolicy: _onPrivacyPolicy,
+                  ),
+                  body: screens[_selectedIndex],
+                  bottomNavigationBar: BottomNavigationBar(
+                    currentIndex: _selectedIndex,
+                    onTap: _onNavTap,
+                    selectedItemColor: AppColors.primaryAccent,
+                    unselectedItemColor: AppColors.textSecondary,
+                    backgroundColor: Colors.white.withOpacity(0.95),
+                    elevation: 12,
+                    type: BottomNavigationBarType.fixed,
+                    items: const [
+                      BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Dashboard'),
+                      BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Events'),
+                      BottomNavigationBarItem(icon: Icon(Icons.send), label: 'Requests'),
+                      BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Notifications'),
+                      BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+                    ],
+                  ),
+                ),
+                if (_showConfetti)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: Center(
+                        child: Lottie.asset('assets/lottie/confetti.json', repeat: false),
+                      ),
+                    ),
+                  ),
               ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _NoSchoolEventsScreen extends StatelessWidget {
+  const _NoSchoolEventsScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.school_outlined,
+            size: 80,
+            color: Colors.grey.shade400,
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Join a School First',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey.shade600,
             ),
           ),
-          if (_showConfetti)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: Center(
-                  child: Lottie.asset('assets/lottie/confetti.json', repeat: false),
+          const SizedBox(height: 12),
+          Text(
+            'You need to join a school to manage events',
+            style: TextStyle(
+              fontSize: 16,
+              color: Colors.grey.shade500,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 32),
+          ElevatedButton.icon(
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const SchoolJoiningScreen(),
                 ),
+              );
+            },
+            icon: const Icon(Icons.school),
+            label: const Text('Join School'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.primaryAccent,
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(16),
               ),
             ),
+          ),
         ],
       ),
     );
@@ -162,76 +358,153 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
 }
 
 class _StaffDashboard extends StatelessWidget {
-  final int xp;
-  final int xpMax;
-  final List<String> badges;
-  final VoidCallback onGainXP;
+  final UserModel? currentUser;
+  final VoidCallback onRefresh;
 
   const _StaffDashboard({
-    required this.xp,
-    required this.xpMax,
-    required this.badges,
-    required this.onGainXP,
+    required this.currentUser,
+    required this.onRefresh,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(24),
-      children: [
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ResponsiveContainer(
+        child: SafeScrollView(
+          padding: ResponsiveSpacing.getPadding(context),
+          children: [
         Center(
           child: Column(
             children: [
               const KidNektLogo(size: 80, showSubtitle: false),
               const SizedBox(height: 16),
-              Text('Staff Member', style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                color: AppColors.primaryAccent,
-                fontWeight: FontWeight.bold,
-              )),
+              Text(
+                currentUser != null ? 'Welcome, ${currentUser!.firstName}!' : 'Welcome, Staff Member!',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                  color: AppColors.primaryAccent,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
               const SizedBox(height: 8),
-              // XP Bar
-              Stack(
-                children: [
-                  Container(
-                    height: 18,
-                    width: 220,
-                    decoration: BoxDecoration(
-                      color: AppColors.secondaryAccent,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 600),
-                    height: 18,
-                    width: 220 * (xp / xpMax),
-                    decoration: BoxDecoration(
-                      color: AppColors.actionButton,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: Center(
-                      child: Text('XP: $xp / $xpMax', style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: AppColors.textPrimary,
-                        fontWeight: FontWeight.bold,
-                      )),
-                    ),
-                  ),
-                ],
+              Text(
+                'Staff Dashboard',
+                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
               ),
-              const SizedBox(height: 12),
-              // Badges
-              Wrap(
-                alignment: WrapAlignment.center,
-                children: badges.map((b) => Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                  child: Chip(
-                    label: Text(b, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                    backgroundColor: AppColors.highlightInfo,
-                    avatar: const Icon(Icons.emoji_events, color: AppColors.primaryAccent, size: 16),
+              const SizedBox(height: 24),
+              
+              // School Status Card
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.school, color: AppColors.primaryAccent, size: 24),
+                          const SizedBox(width: 8),
+                          Text('School Status', style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: AppColors.primaryAccent,
+                            fontWeight: FontWeight.bold,
+                          )),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      if (currentUser?.schoolId == null)
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            color: AppColors.highlightInfo.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: AppColors.highlightInfo.withOpacity(0.3)),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.info_outline, color: AppColors.highlightInfo, size: 20),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'You are not currently associated with a school. Submit a staff request to join a school.',
+                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      else
+                        Row(
+                          children: [
+                            Icon(Icons.check_circle, color: AppColors.actionButton, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Connected to school',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.actionButton,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
                   ),
-                )).toList(),
+                ),
               ),
+              const SizedBox(height: 16),
+              
+              // Today's Events Card
+              Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.event_available, color: AppColors.primaryAccent, size: 24),
+                          const SizedBox(width: 8),
+                          Text('Today\'s Events', style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: AppColors.primaryAccent,
+                            fontWeight: FontWeight.bold,
+                          )),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: AppColors.highlightInfo.withOpacity(0.1),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: AppColors.highlightInfo.withOpacity(0.3)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.info_outline, color: AppColors.highlightInfo, size: 20),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Today\'s scheduled events will appear here. Create events to get started!',
+                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
               const SizedBox(height: 24),
               // Quick Actions
               Card(
@@ -278,7 +551,11 @@ class _StaffDashboard extends StatelessWidget {
                               ),
                               icon: const Icon(Icons.update),
                               label: const Text('Update Profile'),
-                              onPressed: onGainXP,
+                              onPressed: () {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Profile update coming soon!')),
+                                );
+                              },
                             ),
                           ),
                         ],
@@ -290,17 +567,39 @@ class _StaffDashboard extends StatelessWidget {
             ],
           ),
         ),
-      ],
+          ],
+        ),
+      ),
     );
   }
 }
 
 class _StaffRequestsScreen extends StatelessWidget {
+  final List<StaffRequestModel> staffRequests;
+  final bool isLoadingStaffRequests;
+  final VoidCallback onRefresh;
+  
+  const _StaffRequestsScreen({
+    required this.staffRequests,
+    required this.isLoadingStaffRequests,
+    required this.onRefresh,
+  });
+  
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    if (isLoadingStaffRequests) {
+      return const LoadingStateWidget(
+        type: LoadingType.circular,
+        message: 'Loading requests...',
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ResponsiveContainer(
+        child: SafeScrollView(
+          padding: ResponsiveSpacing.getPadding(context),
+          children: [
         Card(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Padding(
@@ -320,45 +619,103 @@ class _StaffRequestsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        // Placeholder for staff requests
-        Center(
-          child: Column(
-            children: [
-              Icon(
-                Icons.send_outlined,
-                size: 64,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No requests yet',
-                style: TextStyle(
-                  fontSize: 18,
-                  color: AppColors.textSecondary,
+        if (staffRequests.isEmpty)
+          EmptyStateWidget(
+            icon: Icons.send_outlined,
+            title: 'No requests yet',
+            subtitle: 'Your school joining requests will appear here',
+          )
+        else
+          ...staffRequests.map((request) => ModernCard(
+            color: Colors.white,
+            margin: const EdgeInsets.only(bottom: 16),
+            child: ListTile(
+              leading: Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: _getStatusColor(request.status).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  _getStatusIcon(request.status),
+                  color: _getStatusColor(request.status),
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Your school joining requests will appear here',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: AppColors.textSecondary,
-                ),
+              title: FlexibleText(
+                'Request to School',
+                style: Theme.of(context).textTheme.titleMedium,
               ),
-            ],
-          ),
+              subtitle: FlexibleText(
+                'Role: ${request.staffRole.toString().split('.').last}\nStatus: ${request.status.toString().split('.').last}',
+                style: Theme.of(context).textTheme.bodyMedium,
+              ),
+              trailing: OverflowSafeRow(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FlexibleText(
+                    '${request.requestDate.day}/${request.requestDate.month}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          )),
+          ],
         ),
-      ],
+      ),
     );
+  }
+  
+  Color _getStatusColor(StaffRequestStatus status) {
+    switch (status) {
+      case StaffRequestStatus.pending:
+        return Colors.orange;
+      case StaffRequestStatus.approved:
+        return Colors.green;
+      case StaffRequestStatus.rejected:
+        return Colors.red;
+    }
+  }
+  
+  IconData _getStatusIcon(StaffRequestStatus status) {
+    switch (status) {
+      case StaffRequestStatus.pending:
+        return Icons.hourglass_empty;
+      case StaffRequestStatus.approved:
+        return Icons.check_circle;
+      case StaffRequestStatus.rejected:
+        return Icons.cancel;
+    }
   }
 }
 
 class _StaffNotificationsScreen extends StatelessWidget {
+  final List<NotificationModel> notifications;
+  final bool isLoadingNotifications;
+  final VoidCallback onRefresh;
+  
+  const _StaffNotificationsScreen({
+    required this.notifications,
+    required this.isLoadingNotifications,
+    required this.onRefresh,
+  });
+  
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    if (isLoadingNotifications) {
+      return const LoadingStateWidget(
+        type: LoadingType.circular,
+        message: 'Loading notifications...',
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () async => onRefresh(),
+      child: ResponsiveContainer(
+        child: SafeScrollView(
+          padding: ResponsiveSpacing.getPadding(context),
+          children: [
         Card(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           child: Padding(
@@ -378,37 +735,58 @@ class _StaffNotificationsScreen extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
-        Center(
-          child: Column(
-            children: [
-              Icon(
-                Icons.notifications_none,
-                size: 64,
-                color: AppColors.textSecondary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'No notifications',
-                style: TextStyle(
-                  fontSize: 18,
-                  color: AppColors.textSecondary,
+        if (notifications.isEmpty)
+          EmptyStateWidget(
+            icon: Icons.notifications_none,
+            title: 'No notifications',
+            subtitle: 'Stay updated with school activities',
+          )
+        else
+          ...notifications.map((notification) => ModernCard(
+            margin: const EdgeInsets.only(bottom: 16),
+            color: notification.type == 'alert' ? Colors.red.withOpacity(0.1) : AppColors.highlightInfo,
+            child: ListTile(
+              leading: Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: notification.type == 'alert' ? Colors.red.withOpacity(0.2) : AppColors.primaryAccent.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  notification.type == 'alert' ? Icons.warning : Icons.info,
+                  color: notification.type == 'alert' ? Colors.red : AppColors.primaryAccent,
                 ),
               ),
-            ],
-          ),
+              title: FlexibleText(
+                notification.message,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+              trailing: OverflowSafeRow(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FlexibleText(
+                    '${notification.createdAt.day}/${notification.createdAt.month}',
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ],
+              ),
+            ),
+          )),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
 
 class _StaffProfileScreen extends StatelessWidget {
   final VoidCallback onLogout;
-  final List<String> badges;
+  final UserModel? currentUser;
 
   const _StaffProfileScreen({
     required this.onLogout,
-    required this.badges,
+    required this.currentUser,
   });
 
   @override
@@ -428,25 +806,20 @@ class _StaffProfileScreen extends StatelessWidget {
                   child: const Icon(Icons.person, size: 40, color: Colors.white),
                 ),
                 const SizedBox(height: 16),
-                Text('Staff Member', style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.bold,
-                )),
-                const SizedBox(height: 8),
-                Text('staff@example.com', style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                )),
-                const SizedBox(height: 16),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  children: badges.map((b) => Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                    child: Chip(
-                      label: Text(b, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
-                      backgroundColor: AppColors.highlightInfo,
-                      avatar: const Icon(Icons.emoji_events, color: AppColors.primaryAccent, size: 16),
-                    ),
-                  )).toList(),
+                Text(
+                  currentUser != null ? '${currentUser!.firstName} ${currentUser!.lastName}' : 'Staff Member',
+                  style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.bold,
+                  ),
                 ),
+                const SizedBox(height: 8),
+                Text(
+                  currentUser?.email ?? 'No email',
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 16),
                 const SizedBox(height: 24),
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(

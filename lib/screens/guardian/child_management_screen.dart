@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../models/child_model.dart';
 import '../../models/school_model.dart';
+import '../../models/grade_model.dart';
+import '../../models/class_model.dart';
 import '../../services/child_service.dart';
 import '../../services/school_service.dart';
+import '../../services/grade_service.dart';
+import '../../services/class_service.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 
@@ -329,8 +333,17 @@ class _AddChildDialogState extends State<AddChildDialog> {
   DateTime? _selectedDate;
   ChildGrade _selectedGrade = ChildGrade.kindergarten;
   SchoolModel? _selectedSchool;
+  GradeModel? _selectedGradeModel;
+  ClassModel? _selectedClass;
   List<SchoolModel> _schools = [];
+  List<GradeModel> _grades = [];
+  List<ClassModel> _classes = [];
   bool _isLoading = false;
+  bool _isLoadingGrades = false;
+  bool _isLoadingClasses = false;
+  
+  final GradeService _gradeService = GradeService();
+  final ClassService _classService = ClassService();
 
   @override
   void initState() {
@@ -351,6 +364,48 @@ class _AddChildDialogState extends State<AddChildDialog> {
       );
     }
   }
+  
+  Future<void> _loadGrades(String schoolId) async {
+    setState(() {
+      _isLoadingGrades = true;
+    });
+    
+    try {
+      final grades = await _gradeService.getGradesBySchool(schoolId);
+      setState(() {
+        _grades = grades;
+        _isLoadingGrades = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoadingGrades = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error loading grades: $e')),
+      );
+    }
+  }
+  
+  Future<void> _loadClasses(String gradeId) async {
+    setState(() {
+      _isLoadingClasses = true;
+    });
+    
+    try {
+      final classes = await _classService.getClassesByGrade(_selectedSchool!.id, gradeId);
+      setState(() {
+        _classes = classes;
+        _isLoadingClasses = false;
+      });
+    } catch (e) {
+      setState(() {
+        _isLoadingClasses = false;
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Error loading classes: $e')),
+      );
+    }
+  }
 
   Future<void> _selectDate() async {
     final date = await showDatePicker(
@@ -367,9 +422,9 @@ class _AddChildDialogState extends State<AddChildDialog> {
   }
 
   Future<void> _addChild() async {
-    if (!_formKey.currentState!.validate() || _selectedDate == null || _selectedSchool == null) {
+    if (!_formKey.currentState!.validate() || _selectedDate == null || _selectedSchool == null || _selectedGradeModel == null || _selectedClass == null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all required fields')),
+        const SnackBar(content: Text('Please fill all required fields including grade and class')),
       );
       return;
     }
@@ -390,6 +445,8 @@ class _AddChildDialogState extends State<AddChildDialog> {
           dateOfBirth: _selectedDate!,
           grade: _selectedGrade,
           schoolId: _selectedSchool!.id,
+          gradeId: _selectedGradeModel!.id,
+          classId: _selectedClass!.id,
           parentId: user.uid,
           parentEmail: userData.email,
           allergies: _allergiesController.text.trim().isEmpty ? null : _allergiesController.text.trim(),
@@ -402,6 +459,10 @@ class _AddChildDialogState extends State<AddChildDialog> {
         );
 
         await _childService.addChild(child);
+        
+        // Update class student count
+        await _classService.updateStudentCount(_selectedSchool!.id, _selectedClass!.id, _selectedClass!.currentStudents + 1);
+        
         widget.onChildAdded();
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -563,7 +624,14 @@ class _AddChildDialogState extends State<AddChildDialog> {
                         onChanged: (value) {
                           setState(() {
                             _selectedSchool = value;
+                            _selectedGradeModel = null;
+                            _selectedClass = null;
+                            _grades = [];
+                            _classes = [];
                           });
+                          if (value != null) {
+                            _loadGrades(value.id);
+                          }
                         },
                         validator: (value) {
                           if (value == null) {
@@ -573,6 +641,102 @@ class _AddChildDialogState extends State<AddChildDialog> {
                         },
                       ),
                       const SizedBox(height: 16),
+                      
+                      // Grade Selection
+                      if (_selectedSchool != null) ...[
+                        _isLoadingGrades
+                            ? const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(16.0),
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            : DropdownButtonFormField<GradeModel>(
+                                value: _selectedGradeModel,
+                                decoration: const InputDecoration(
+                                  labelText: 'Grade *',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: _grades.map((grade) => DropdownMenuItem(
+                                  value: grade,
+                                  child: Text(grade.gradeName),
+                                )).toList(),
+                                onChanged: (value) {
+                                  setState(() {
+                                    _selectedGradeModel = value;
+                                    _selectedClass = null;
+                                    _classes = [];
+                                  });
+                                  if (value != null) {
+                                    _loadClasses(value.id);
+                                  }
+                                },
+                                validator: (value) {
+                                  if (value == null) {
+                                    return 'Please select a grade';
+                                  }
+                                  return null;
+                                },
+                              ),
+                        const SizedBox(height: 16),
+                      ],
+                      
+                      // Optional fields
+                      
+                      // Class Selection
+                      if (_selectedGradeModel != null) ...[
+                        _isLoadingClasses
+                            ? const Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(16.0),
+                                  child: CircularProgressIndicator(),
+                                ),
+                              )
+                            : DropdownButtonFormField<ClassModel>(
+                                value: _selectedClass,
+                                decoration: const InputDecoration(
+                                  labelText: 'Class *',
+                                  border: OutlineInputBorder(),
+                                ),
+                                items: _classes.map((classModel) => DropdownMenuItem(
+                                  value: classModel,
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(classModel.className),
+                                      if (classModel.teacherId != null)
+                                        Text(
+                                          'Teacher: Loading...',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey[600],
+                                          ),
+                                        ),
+                                      Text(
+                                        '${classModel.currentStudents}/${classModel.maxStudents} students',
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: Colors.grey[600],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                )).toList(),
+                                onChanged: (value) {
+                                  setState(() {
+                                    _selectedClass = value;
+                                  });
+                                },
+                                validator: (value) {
+                                  if (value == null) {
+                                    return 'Please select a class';
+                                  }
+                                  return null;
+                                },
+                              ),
+                        const SizedBox(height: 16),
+                      ],
                       
                       // Optional fields
                       TextFormField(

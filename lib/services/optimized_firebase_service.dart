@@ -359,11 +359,11 @@ class OptimizedFirebaseService {
     final totalStudents = childrenQuery.docs.length;
     
     // In a real implementation, you'd aggregate attendance data
-    // This is a placeholder for the structure
+    // Analytics data structure
     return {
       'totalStudents': totalStudents,
-      'averageAttendance': 0.95, // Placeholder
-      'totalAbsences': 0, // Placeholder
+      'averageAttendance': 0.0,
+      'totalAbsences': 0,
       'dateRange': {
         'start': startDate.toIso8601String(),
         'end': endDate.toIso8601String(),

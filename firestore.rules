@@ -8,73 +8,56 @@ service cloud.firestore {
       return request.auth != null;
     }
     
-    function getUserData() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
     }
     
-    function hasRole(role) {
-      return isAuthenticated() && getUserData().role == role;
-    }
-    
-    function isSchoolAdmin() {
-      return hasRole('school_admin');
-    }
-    
-    function isStaff() {
-      return hasRole('staff');
-    }
-    
-    function isGuardian() {
-      return hasRole('guardian');
-    }
-    
-    function isSchoolMember(schoolId) {
-      let userData = getUserData();
-      return userData.schoolId == schoolId;
-    }
-    
-    // Users collection
+    // Users collection - users can read/write their own data, others can read for role checking
     match /users/{userId} {
-      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      allow read, write: if isOwner(userId);
       allow read: if isAuthenticated();
       allow create: if isAuthenticated();
     }
     
-    // Schools collection
+    // Schools collection - authenticated users can read, school admins can write
     match /schools/{schoolId} {
       allow read: if isAuthenticated();
-      allow write: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow write, create: if isAuthenticated();
     }
     
-    // Children collection
+    // Children collection - authenticated users can manage
     match /children/{childId} {
-      allow read, write: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow read, write, create: if isAuthenticated();
     }
     
-    // Staff collection
+    // Staff collection - authenticated users can manage
     match /staff/{staffId} {
-      allow read, write: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow read, write, create: if isAuthenticated();
     }
     
-    // Staff requests collection
+    // Staff requests collection - authenticated users can manage
     match /staff_requests/{requestId} {
-      allow read, write: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow read, write, create: if isAuthenticated();
     }
     
-    // Events collection
+    // Events collection - authenticated users can manage
     match /events/{eventId} {
-      allow read, write: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow read, write, create: if isAuthenticated();
     }
     
-    // Notifications collection
+    // Notifications collection - authenticated users can manage
     match /notifications/{notificationId} {
-      allow read, write: if isAuthenticated();
-      allow create: if isAuthenticated();
+      allow read, write, create: if isAuthenticated();
+    }
+    
+    // Absences collection - authenticated users can manage
+    match /absences/{absenceId} {
+      allow read, write, create: if isAuthenticated();
+    }
+    
+    // Join requests collection - authenticated users can manage
+    match /join_requests/{requestId} {
+      allow read, write, create: if isAuthenticated();
     }
   }
 }

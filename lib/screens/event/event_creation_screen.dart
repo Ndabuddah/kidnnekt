@@ -7,7 +7,10 @@ import '../../models/event_model.dart';
 import '../../models/user_model.dart';
 
 class EventCreationScreen extends StatefulWidget {
-  const EventCreationScreen({Key? key}) : super(key: key);
+  final String? schoolId;
+  final String? createdBy;
+  
+  const EventCreationScreen({Key? key, this.schoolId, this.createdBy}) : super(key: key);
 
   @override
   State<EventCreationScreen> createState() => _EventCreationScreenState();
@@ -595,7 +598,7 @@ class _EventCreationScreenState extends State<EventCreationScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Get current user data
+      // Get current user data or use provided parameters
       final user = _authService.currentUser;
       final userData = await _authService.getCurrentUserData();
       
@@ -603,7 +606,11 @@ class _EventCreationScreenState extends State<EventCreationScreen> {
         throw Exception('User not authenticated');
       }
 
-      if (userData.schoolId == null) {
+      // Use provided schoolId or fall back to user's schoolId
+      final schoolId = widget.schoolId ?? userData.schoolId;
+      final createdBy = widget.createdBy ?? user.uid;
+      
+      if (schoolId == null) {
         throw Exception('User not associated with a school');
       }
 
@@ -632,8 +639,8 @@ class _EventCreationScreenState extends State<EventCreationScreen> {
       // Create event model
       final event = EventModel(
         id: '', // Will be set by the service
-        schoolId: userData.schoolId!,
-        createdBy: user.uid,
+        schoolId: schoolId,
+        createdBy: createdBy,
         title: _titleController.text.trim(),
         description: _descriptionController.text.trim(),
         type: EventType.values.firstWhere(

@@ -9,7 +9,7 @@ plugins {
 android {
     namespace = "com.example.kidnekt"
     compileSdk = flutter.compileSdkVersion
-    ndkVersion = "26.3.11579264" // Set to match locally installed NDK version
+    ndkVersion = "27.0.12077973" // Set to match locally installed NDK version
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

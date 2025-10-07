@@ -4,6 +4,7 @@ import '../theme/app_theme.dart';
 import '../theme/animated_background.dart';
 import '../widgets/kidnekt_logo.dart';
 import '../services/auth_service.dart';
+import '../models/user_model.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({Key? key}) : super(key: key);
@@ -33,8 +34,26 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
     try {
       final user = _authService.currentUser;
       if (user != null) {
-        // User is logged in, navigate to home
-        Navigator.pushReplacementNamed(context, '/home');
+        // User is logged in, get user data and navigate to appropriate home
+        final userData = await _authService.getCurrentUserData();
+        if (userData != null) {
+          String roleString;
+          switch (userData.role) {
+            case UserRole.school:
+              roleString = 'school';
+              break;
+            case UserRole.staff:
+              roleString = 'staff';
+              break;
+            case UserRole.guardian:
+              roleString = 'parent';
+              break;
+          }
+          Navigator.pushReplacementNamed(context, '/home', arguments: roleString);
+        } else {
+          // User data not found, navigate to auth
+          Navigator.pushReplacementNamed(context, '/auth');
+        }
       } else {
         // User is not logged in, navigate to onboarding
         Navigator.pushReplacementNamed(context, '/onboarding');

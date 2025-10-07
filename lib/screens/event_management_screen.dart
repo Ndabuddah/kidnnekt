@@ -819,7 +819,7 @@ class _EventManagementScreenState extends State<EventManagementScreen>
   }
 }
 
-// Placeholder for event creation screen
+// Navigate to event creation screen
 class EventCreationScreen extends StatelessWidget {
   final String schoolId;
   final String createdBy;

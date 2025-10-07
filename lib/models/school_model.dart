@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'grade_model.dart';
 
 class SchoolModel {
   final String id;
@@ -15,6 +16,13 @@ class SchoolModel {
   final DateTime updatedAt;
   final bool isActive;
   final bool isVerified;
+  
+  // New fields for school profile
+  final SchoolType? schoolType; // primary, secondary, or combined
+  final bool isProfileComplete; // Whether school has completed setup
+  final String? description; // Optional school description
+  final String? website; // Optional school website
+  final Map<String, dynamic>? settings; // School-specific settings
 
   SchoolModel({
     required this.id,
@@ -31,6 +39,11 @@ class SchoolModel {
     required this.updatedAt,
     this.isActive = true,
     this.isVerified = false,
+    this.schoolType,
+    this.isProfileComplete = false,
+    this.description,
+    this.website,
+    this.settings,
   });
 
   Map<String, dynamic> toMap() {
@@ -49,6 +62,11 @@ class SchoolModel {
       'updatedAt': Timestamp.fromDate(updatedAt),
       'isActive': isActive,
       'isVerified': isVerified,
+      'schoolType': schoolType?.name,
+      'isProfileComplete': isProfileComplete,
+      'description': description,
+      'website': website,
+      'settings': settings,
     };
   }
 
@@ -68,6 +86,16 @@ class SchoolModel {
       updatedAt: (map['updatedAt'] as Timestamp).toDate(),
       isActive: map['isActive'] ?? true,
       isVerified: map['isVerified'] ?? false,
+      schoolType: map['schoolType'] != null 
+          ? SchoolType.values.firstWhere(
+              (e) => e.name == map['schoolType'],
+              orElse: () => SchoolType.primary,
+            )
+          : null,
+      isProfileComplete: map['isProfileComplete'] ?? false,
+      description: map['description'],
+      website: map['website'],
+      settings: map['settings'] != null ? Map<String, dynamic>.from(map['settings']) : null,
     );
   }
 
@@ -86,6 +114,11 @@ class SchoolModel {
     DateTime? updatedAt,
     bool? isActive,
     bool? isVerified,
+    SchoolType? schoolType,
+    bool? isProfileComplete,
+    String? description,
+    String? website,
+    Map<String, dynamic>? settings,
   }) {
     return SchoolModel(
       id: id ?? this.id,
@@ -102,6 +135,27 @@ class SchoolModel {
       updatedAt: updatedAt ?? this.updatedAt,
       isActive: isActive ?? this.isActive,
       isVerified: isVerified ?? this.isVerified,
+      schoolType: schoolType ?? this.schoolType,
+      isProfileComplete: isProfileComplete ?? this.isProfileComplete,
+      description: description ?? this.description,
+      website: website ?? this.website,
+      settings: settings ?? this.settings,
     );
+  }
+
+  // Helper methods
+  bool get needsProfileSetup => !isProfileComplete || schoolType == null;
+  
+  String get schoolTypeDisplayName {
+    switch (schoolType) {
+      case SchoolType.primary:
+        return 'Primary School';
+      case SchoolType.secondary:
+        return 'Secondary School';
+      case SchoolType.combined:
+        return 'Combined School';
+      default:
+        return 'Not Set';
+    }
   }
 }
