@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "252271414849",
+    "project_id": "kidnekt-1496a",
+    "storage_bucket": "kidnekt-1496a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:252271414849:android:a93e7295cd7ed5585800c0",
+        "android_client_info": {
+          "package_name": "com.example.kidnekt"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDJMrtW7d4pPLK7w_2KAGzg4a2TruxBbsY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
