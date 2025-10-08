@@ -40,6 +40,7 @@ class _AuthScreenState extends State<AuthScreen> {
   String _role = 'school';
   bool _isLogin = true;
   bool _isLoading = false;
+  bool _obscurePassword = true;
   
   // School-related state
   String? _selectedProvince;
@@ -268,9 +269,34 @@ class _AuthScreenState extends State<AuthScreen> {
                   Center(
                     child: Column(
                       children: [
-                        SizedBox(
+                        Container(
+                          width: 120,
                           height: 120,
-                          child: Lottie.asset('assets/lottie/mascot.json'),
+                          decoration: BoxDecoration(
+                            color: AppColors.primaryAccent.withOpacity(0.1),
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppColors.primaryAccent,
+                              width: 3,
+                            ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primaryAccent.withOpacity(0.2),
+                                blurRadius: 20,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: Center(
+                            child: ClipOval(
+                              child: Image.asset(
+                                'assets/lottie/icons/logo1.png',
+                                width: 84,
+                                height: 84,
+                                fit: BoxFit.cover,
+                              ),
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 16),
                         Text(
@@ -420,12 +446,44 @@ class _AuthScreenState extends State<AuthScreen> {
         // Password
         TextFormField(
           controller: _passwordController,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'Password',
-            prefixIcon: Icon(Icons.lock),
+            prefixIcon: const Icon(Icons.lock),
+            suffixIcon: IconButton(
+              icon: Icon(
+                _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                color: AppColors.textSecondary,
+              ),
+              onPressed: () {
+                setState(() {
+                  _obscurePassword = !_obscurePassword;
+                });
+              },
+            ),
           ),
-          obscureText: true,
+          obscureText: _obscurePassword,
         ),
+        
+        // Forgot Password Link (only show during login)
+        if (_isLogin) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: () {
+                Navigator.pushNamed(context, '/forgot-password');
+              },
+              child: Text(
+                'Forgot Password?',
+                style: TextStyle(
+                  color: AppColors.primaryAccent,
+                  fontWeight: FontWeight.w500,
+                  fontSize: 14,
+                ),
+              ),
+            ),
+          ),
+        ],
         
         if (!_isLogin) ...[
           const SizedBox(height: 16),

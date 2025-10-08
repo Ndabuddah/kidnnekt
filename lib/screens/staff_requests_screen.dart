@@ -37,20 +37,38 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
         // Get school ID from user data
         final userData = await _authService.getCurrentUserData();
         if (userData != null && userData.role == UserRole.school) {
-          _schoolId = userData.schoolId ?? user.uid; // Use schoolId from user data or fallback to user ID
-          
-          // Load both staff_requests and join_requests
-          final staffRequests = await _schoolService.getStaffRequestsForSchool(_schoolId!);
-          final joinRequests = await _joinRequestService.getPendingRequestsForSchool(_schoolId!);
-          
-          // Filter join requests to only include staff requests
-          final staffJoinRequests = joinRequests.where((request) => request.requestType == RequestType.staff).toList();
-          
+          // Validate that the user is actually the admin of a school
+          final school = await _schoolService.getSchoolByAdminId(user.uid);
+          if (school != null) {
+            _schoolId = school.id;
+            
+            // Load both staff_requests and join_requests
+            final staffRequests = await _schoolService.getStaffRequestsForSchool(_schoolId!);
+            final joinRequests = await _joinRequestService.getPendingRequestsForSchool(_schoolId!);
+            
+            // Filter join requests to only include staff requests
+            final staffJoinRequests = joinRequests.where((request) => request.requestType == RequestType.staff).toList();
+            
+            setState(() {
+              _staffRequests = staffRequests;
+              _joinRequests = staffJoinRequests;
+              _isLoading = false;
+            });
+          } else {
+            setState(() {
+              _isLoading = false;
+            });
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('You do not have permission to view staff requests. Only school administrators can approve requests.')),
+            );
+          }
+        } else {
           setState(() {
-            _staffRequests = staffRequests;
-            _joinRequests = staffJoinRequests;
             _isLoading = false;
           });
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Access denied. Only school administrators can view staff requests.')),
+          );
         }
       }
     } catch (e) {
@@ -67,15 +85,23 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
     try {
       final user = _authService.currentUser;
       if (user != null) {
-        await _staffService.approveStaffRequest(
-          request: request,
-          reviewedBy: user.uid,
-          responseMessage: 'Request approved by school administration',
-        );
-        await _loadRequests(); // Refresh the list
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Staff request approved successfully')),
-        );
+        // Validate that the user is the admin of the school
+        final school = await _schoolService.getSchoolByAdminId(user.uid);
+        if (school != null && school.id == request.schoolId) {
+          await _staffService.approveStaffRequest(
+            request: request,
+            reviewedBy: user.uid,
+            responseMessage: 'Request approved by school administration',
+          );
+          await _loadRequests(); // Refresh the list
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Staff request approved successfully')),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Permission denied. You can only approve requests for your own school.')),
+          );
+        }
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -90,15 +116,23 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
       try {
         final user = _authService.currentUser;
         if (user != null) {
-          await _staffService.rejectStaffRequest(
-            requestId: request.id,
-            reviewedBy: user.uid,
-            responseMessage: reason,
-          );
-          await _loadRequests(); // Refresh the list
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Staff request rejected')),
-          );
+          // Validate that the user is the admin of the school
+          final school = await _schoolService.getSchoolByAdminId(user.uid);
+          if (school != null && school.id == request.schoolId) {
+            await _staffService.rejectStaffRequest(
+              requestId: request.id,
+              reviewedBy: user.uid,
+              responseMessage: reason,
+            );
+            await _loadRequests(); // Refresh the list
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Staff request rejected')),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Permission denied. You can only reject requests for your own school.')),
+            );
+          }
         }
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -297,11 +331,19 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
     try {
       final user = _authService.currentUser;
       if (user != null) {
-        await _joinRequestService.approveRequest(request.id, user.uid);
-        await _loadRequests(); // Refresh the list
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Join request approved')),
-        );
+        // Validate that the user is the admin of the school
+        final school = await _schoolService.getSchoolByAdminId(user.uid);
+        if (school != null && school.id == request.schoolId) {
+          await _joinRequestService.approveRequest(request.id, user.uid);
+          await _loadRequests(); // Refresh the list
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Join request approved')),
+          );
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Permission denied. You can only approve requests for your own school.')),
+          );
+        }
       }
     } catch (e) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -316,11 +358,19 @@ class _StaffRequestsScreenState extends State<StaffRequestsScreen> {
       try {
         final user = _authService.currentUser;
         if (user != null) {
-          await _joinRequestService.rejectRequest(request.id, user.uid, reason);
-          await _loadRequests(); // Refresh the list
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Join request rejected')),
-          );
+          // Validate that the user is the admin of the school
+          final school = await _schoolService.getSchoolByAdminId(user.uid);
+          if (school != null && school.id == request.schoolId) {
+            await _joinRequestService.rejectRequest(request.id, user.uid, reason);
+            await _loadRequests(); // Refresh the list
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Join request rejected')),
+            );
+          } else {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Permission denied. You can only reject requests for your own school.')),
+            );
+          }
         }
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(

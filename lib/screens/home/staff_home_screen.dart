@@ -264,21 +264,37 @@ class _StaffHomeScreenState extends State<StaffHomeScreen> {
                     onPrivacyPolicy: _onPrivacyPolicy,
                   ),
                   body: screens[_selectedIndex],
-                  bottomNavigationBar: BottomNavigationBar(
-                    currentIndex: _selectedIndex,
-                    onTap: _onNavTap,
-                    selectedItemColor: AppColors.primaryAccent,
-                    unselectedItemColor: AppColors.textSecondary,
-                    backgroundColor: Colors.white.withOpacity(0.95),
-                    elevation: 12,
-                    type: BottomNavigationBarType.fixed,
-                    items: const [
-                      BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Dashboard'),
-                      BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Events'),
-                      BottomNavigationBarItem(icon: Icon(Icons.send), label: 'Requests'),
-                      BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Notifications'),
-                      BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
-                    ],
+                  bottomNavigationBar: Container(
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.95),
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(24),
+                        topRight: Radius.circular(24),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withOpacity(0.1),
+                          blurRadius: 12,
+                          offset: const Offset(0, -2),
+                        ),
+                      ],
+                    ),
+                    child: BottomNavigationBar(
+                      currentIndex: _selectedIndex,
+                      onTap: _onNavTap,
+                      selectedItemColor: AppColors.primaryAccent,
+                      unselectedItemColor: AppColors.textSecondary,
+                      backgroundColor: Colors.transparent,
+                      elevation: 0,
+                      type: BottomNavigationBarType.fixed,
+                      items: const [
+                        BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Dashboard'),
+                        BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Events'),
+                        BottomNavigationBarItem(icon: Icon(Icons.send), label: 'Requests'),
+                        BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Notifications'),
+                        BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
+                      ],
+                    ),
                   ),
                 ),
                 if (_showConfetti)

@@ -40,10 +40,13 @@ class KidNektLogo extends StatelessWidget {
             ],
           ),
           child: Center(
-            child: Icon(
-              Icons.school,
-              size: size * 0.5,
-              color: AppColors.primaryAccent,
+            child: ClipOval(
+              child: Image.asset(
+                'assets/lottie/icons/logo1.png',
+                width: size * 0.7,
+                height: size * 0.7,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
         ),
@@ -100,10 +103,13 @@ class KidNektLogoSmall extends StatelessWidget {
             ),
           ),
           child: Center(
-            child: Icon(
-              Icons.school,
-              size: size * 0.5,
-              color: color ?? AppColors.primaryAccent,
+            child: ClipOval(
+              child: Image.asset(
+                'assets/lottie/icons/logo1.png',
+                width: size * 0.7,
+                height: size * 0.7,
+                fit: BoxFit.cover,
+              ),
             ),
           ),
         ),
@@ -119,4 +125,4 @@ class KidNektLogoSmall extends StatelessWidget {
       ],
     );
   }
-} 
+}

@@ -237,19 +237,21 @@ class ClassService {
       final existingNames = existingClasses.map((c) => c.className).toSet();
       
       final suggestions = <String>[];
-      final namingHelper = ClassNamingHelper();
       
-      // Try alphabetical naming first
-      for (final name in namingHelper.alphabeticalNames) {
-        if (!existingNames.contains(name) && suggestions.length < count) {
-          suggestions.add(name);
+      // Try standard alphabetical naming first
+      final alphabeticalSuffixes = ClassNamingHelper.getStandardClassSuffixes();
+      for (final suffix in alphabeticalSuffixes) {
+        if (suggestions.length >= count) break;
+        if (!existingNames.contains(suffix)) {
+          suggestions.add(suffix);
         }
       }
       
       // If we need more names, use numerical naming
       if (suggestions.length < count) {
-        for (final name in namingHelper.numericalNames) {
-          if (!existingNames.contains(name) && suggestions.length < count) {
+        for (int i = 1; i <= 20 && suggestions.length < count; i++) {
+          final name = i.toString();
+          if (!existingNames.contains(name)) {
             suggestions.add(name);
           }
         }

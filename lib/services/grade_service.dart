@@ -125,13 +125,13 @@ class GradeService {
       
       switch (schoolType) {
         case SchoolType.primary:
-          gradesToCreate = GradeStructure.primaryGrades;
+          gradesToCreate = GradeStructure.getPrimaryGrades();
           break;
         case SchoolType.secondary:
-          gradesToCreate = GradeStructure.secondaryGrades;
+          gradesToCreate = GradeStructure.getSecondaryGrades();
           break;
         case SchoolType.combined:
-          gradesToCreate = [...GradeStructure.primaryGrades, ...GradeStructure.secondaryGrades];
+          gradesToCreate = [...GradeStructure.getPrimaryGrades(), ...GradeStructure.getSecondaryGrades()];
           break;
       }
       
@@ -152,6 +152,7 @@ class GradeService {
           schoolType: schoolType,
           createdAt: DateTime.now(),
           updatedAt: DateTime.now(),
+          createdBy: 'system', // System-generated grades
         );
         
         batch.set(gradeRef, grade.toMap());

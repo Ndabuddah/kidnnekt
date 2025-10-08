@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:lottie/lottie.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/animated_background.dart';
 import '../../widgets/kidnekt_logo.dart';
 import '../../widgets/enhanced_drawer.dart';
 import '../guardian/guardian_management_screen.dart';
 import '../guardian/child_management_screen.dart';
+import '../guardian/absence_report_screen.dart';
+
 import '../../services/auth_service.dart';
 import '../../services/child_service.dart';
 import '../../services/event_service.dart';
@@ -20,6 +24,24 @@ import '../../widgets/loading_state_widget.dart';
 import '../../widgets/modern_button.dart';
 import '../../widgets/modern_card.dart';
 import '../../widgets/responsive_layout.dart';
+
+class DashboardCardData {
+  final String title;
+  final String subtitle;
+  final String value;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+
+  DashboardCardData({
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.icon,
+    required this.color,
+    required this.onTap,
+  });
+}
 
 class GuardianHomeScreen extends StatefulWidget {
   const GuardianHomeScreen({Key? key}) : super(key: key);
@@ -236,6 +258,28 @@ class _GuardianHomeScreenState extends State<GuardianHomeScreen> {
     );
   }
 
+  void _onAddChild() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const ChildManagementScreen(),
+      ),
+    ).then((_) {
+      _loadChildren(); // Refresh the children list when returning
+    });
+  }
+
+  void _onReportAbsence() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AbsenceReportScreen(
+          children: _children,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_isLoading) {
@@ -282,6 +326,8 @@ class _GuardianHomeScreenState extends State<GuardianHomeScreen> {
     final screens = [
       _GuardianDashboard(
         onChildManagement: _onChildManagement,
+        onAddChild: _onAddChild,
+        onReportAbsence: _onReportAbsence,
         currentUser: _currentUser,
         children: _children,
         isLoadingChildren: _isLoadingChildren,
@@ -331,19 +377,96 @@ class _GuardianHomeScreenState extends State<GuardianHomeScreen> {
               onPrivacyPolicy: _onPrivacyPolicy,
             ),
             body: screens[_selectedIndex],
-            bottomNavigationBar: BottomNavigationBar(
-              currentIndex: _selectedIndex,
-              onTap: _onNavTap,
-              selectedItemColor: AppColors.primaryAccent,
-              unselectedItemColor: AppColors.textSecondary,
-              backgroundColor: Colors.white.withOpacity(0.95),
-              elevation: 12,
-              items: const [
-                BottomNavigationBarItem(icon: Icon(Icons.dashboard), label: 'Dashboard'),
-                BottomNavigationBarItem(icon: Icon(Icons.event), label: 'Events'),
-                BottomNavigationBarItem(icon: Icon(Icons.notifications), label: 'Updates'),
-                BottomNavigationBarItem(icon: Icon(Icons.person), label: 'Profile'),
-              ],
+            bottomNavigationBar: Container(
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(24),
+                  topRight: Radius.circular(24),
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 8,
+                    offset: const Offset(0, -2),
+                  ),
+                ],
+              ),
+              child: BottomNavigationBar(
+                currentIndex: _selectedIndex,
+                onTap: _onNavTap,
+                selectedItemColor: AppColors.primaryAccent,
+                unselectedItemColor: AppColors.textSecondary,
+                backgroundColor: Colors.transparent,
+                elevation: 0,
+                type: BottomNavigationBarType.fixed,
+                selectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  fontSize: 12,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: 11,
+                ),
+                items: [
+                  BottomNavigationBarItem(
+                    icon: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 0 ? AppColors.primaryAccent.withOpacity(0.1) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: FaIcon(
+                        FontAwesomeIcons.house,
+                        size: _selectedIndex == 0 ? 22 : 20,
+                      ),
+                    ),
+                    label: 'Home',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 1 ? AppColors.primaryAccent.withOpacity(0.1) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: FaIcon(
+                        FontAwesomeIcons.calendar,
+                        size: _selectedIndex == 1 ? 22 : 20,
+                      ),
+                    ),
+                    label: 'Events',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 2 ? AppColors.primaryAccent.withOpacity(0.1) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: FaIcon(
+                        FontAwesomeIcons.bell,
+                        size: _selectedIndex == 2 ? 22 : 20,
+                      ),
+                    ),
+                    label: 'Updates',
+                  ),
+                  BottomNavigationBarItem(
+                    icon: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: _selectedIndex == 3 ? AppColors.primaryAccent.withOpacity(0.1) : Colors.transparent,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: FaIcon(
+                        FontAwesomeIcons.user,
+                        size: _selectedIndex == 3 ? 22 : 20,
+                      ),
+                    ),
+                    label: 'Profile',
+                  ),
+                ],
+              ),
             ),
           ),
           if (_showConfetti)
@@ -362,6 +485,8 @@ class _GuardianHomeScreenState extends State<GuardianHomeScreen> {
 
 class _GuardianDashboard extends StatelessWidget {
   final VoidCallback onChildManagement;
+  final VoidCallback onAddChild;
+  final VoidCallback onReportAbsence;
   final UserModel? currentUser;
   final List<ChildModel> children;
   final bool isLoadingChildren;
@@ -369,6 +494,8 @@ class _GuardianDashboard extends StatelessWidget {
 
   const _GuardianDashboard({
     required this.onChildManagement,
+    required this.onAddChild,
+    required this.onReportAbsence,
     required this.currentUser,
     required this.children,
     required this.isLoadingChildren,
@@ -379,292 +506,839 @@ class _GuardianDashboard extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: () async => onRefresh(),
-      child: ListView(
-        padding: const EdgeInsets.all(24),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Header Section
+            _buildHeaderSection(context),
+            const SizedBox(height: 32),
+            
+            // Quick Actions Section
+            _buildQuickActionsSection(context),
+            const SizedBox(height: 24),
+            
+            // Dashboard Cards Grid
+            _buildDashboardGrid(context),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildHeaderSection(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.primaryAccent.withOpacity(0.1),
+            AppColors.primaryAccent.withOpacity(0.05),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: AppColors.primaryAccent.withOpacity(0.1),
+          width: 1,
+        ),
+      ),
+      child: Column(
         children: [
-        Center(
-          child: Column(
+          Row(
             children: [
-              const KidNektLogo(size: 80, showSubtitle: false),
-              const SizedBox(height: 16),
-              Text(
-                currentUser != null ? 'Welcome, ${currentUser!.firstName}!' : 'Welcome, Guardian!',
-                style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                  color: AppColors.primaryAccent,
-                  fontWeight: FontWeight.bold,
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryAccent.withOpacity(0.15),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
+                child: const KidNektLogo(size: 40, showSubtitle: false),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Your Dashboard',
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                  color: AppColors.textSecondary,
-                ),
-              ),
-              const SizedBox(height: 24),
-              
-              // Upcoming Events Card
-              Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.event, color: AppColors.primaryAccent, size: 24),
-                          const SizedBox(width: 8),
-                          Text('Upcoming Events', style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppColors.primaryAccent,
-                            fontWeight: FontWeight.bold,
-                          )),
-                        ],
+              const SizedBox(width: 20),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Good ${_getTimeOfDay()}',
+                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
                       ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.highlightInfo.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.highlightInfo.withOpacity(0.3)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.info_outline, color: AppColors.highlightInfo, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'This is where all upcoming school events will appear. Stay tuned for exciting activities!',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              
-              // Attendance Overview Card
-              Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.school, color: AppColors.primaryAccent, size: 24),
-                          const SizedBox(width: 8),
-                          Text('Attendance Overview', style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppColors.primaryAccent,
-                            fontWeight: FontWeight.bold,
-                          )),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      if (children.isEmpty)
-                        Container(
-                          padding: const EdgeInsets.all(16),
-                          decoration: BoxDecoration(
-                            color: AppColors.highlightInfo.withOpacity(0.1),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AppColors.highlightInfo.withOpacity(0.3)),
-                          ),
-                          child: Row(
-                            children: [
-                              Icon(Icons.info_outline, color: AppColors.highlightInfo, size: 20),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  'Add your children to view their attendance records and track their school progress.',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.textSecondary,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )
-                      else
-                        ...children.map((child) => Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            children: [
-                              CircleAvatar(
-                                backgroundColor: AppColors.primaryAccent,
-                                radius: 16,
-                                child: Text(
-                                  child.firstName[0].toUpperCase(),
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Text(
-                                  '${child.firstName} ${child.lastName}',
-                                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: Colors.green.withOpacity(0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'Present',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                    color: Colors.green,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        )).toList(),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              
-              // Announcements Card
-              Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Icon(Icons.campaign, color: AppColors.primaryAccent, size: 24),
-                          const SizedBox(width: 8),
-                          Text('School Announcements', style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: AppColors.primaryAccent,
-                            fontWeight: FontWeight.bold,
-                          )),
-                        ],
-                      ),
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: AppColors.highlightInfo.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.highlightInfo.withOpacity(0.3)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.info_outline, color: AppColors.highlightInfo, size: 20),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Important school announcements and updates will be displayed here to keep you informed.',
-                                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textSecondary,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              
-              // Quick Actions
-              Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    children: [
-                      Text('Quick Actions', style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      currentUser != null ? '${currentUser!.firstName}' : 'Guardian',
+                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
                         color: AppColors.primaryAccent,
                         fontWeight: FontWeight.bold,
-                      )),
-                      const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.actionButton,
-                                foregroundColor: AppColors.textPrimary,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                              ),
-                              icon: const Icon(Icons.info_outline),
-                              label: const Text('Report Absence'),
-                              onPressed: () {
-                                // TODO: Show absence dialog
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primaryAccent,
-                                foregroundColor: Colors.white,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                                padding: const EdgeInsets.symmetric(vertical: 16),
-                              ),
-                              icon: const Icon(Icons.check_circle),
-                              label: const Text('Mark Read'),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Mark as read coming soon!')),
-                                );
-                              },
-                            ),
-                          ),
-                        ],
                       ),
-                      const SizedBox(height: 12),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.highlightInfo,
-                            foregroundColor: AppColors.textPrimary,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                          ),
-                          icon: isLoadingChildren 
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
-                                )
-                              : const Icon(Icons.child_care),
-                          label: Text(isLoadingChildren ? 'Loading...' : 'Manage Children'),
-                          onPressed: isLoadingChildren ? null : onChildManagement,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
+          const SizedBox(height: 24),
+          
+          // Stats Row
+          Row(
+            children: [
+              Expanded(
+                child: _buildModernStatCard(
+                  context,
+                  'Children',
+                  '${children.length}',
+                  FontAwesomeIcons.child,
+                  const Color(0xFF6366F1),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildModernStatCard(
+                  context,
+                  'Events',
+                  '3',
+                  FontAwesomeIcons.calendar,
+                  const Color(0xFFEC4899),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildModernStatCard(
+                  context,
+                  'Updates',
+                  '2',
+                  FontAwesomeIcons.bell,
+                  const Color(0xFF10B981),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+  
+  String _getTimeOfDay() {
+    final hour = DateTime.now().hour;
+    if (hour < 12) return 'Morning';
+    if (hour < 17) return 'Afternoon';
+    return 'Evening';
+  }
+  
+  Widget _buildModernStatCard(BuildContext context, String title, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: color.withOpacity(0.1),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: FaIcon(
+              icon,
+              color: color,
+              size: 20,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+              color: AppColors.textPrimary,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: AppColors.textSecondary,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+  
+  Widget _buildQuickActionsSection(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Quick Actions',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: _buildModernActionButton(
+                context,
+                'Add Child',
+                FontAwesomeIcons.userPlus,
+                const Color(0xFF6366F1),
+                onAddChild,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildModernActionButton(
+                context,
+                'Manage',
+                FontAwesomeIcons.users,
+                const Color(0xFFEC4899),
+                onChildManagement,
+              ),
+            ),
+          ],
         ),
       ],
-    ));
+    );
   }
-}
+  
+  Widget _buildModernActionButton(BuildContext context, String title, IconData icon, Color color, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.all(20),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: color.withOpacity(0.2),
+            width: 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: color.withOpacity(0.1),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: FaIcon(
+                icon,
+                color: color,
+                size: 24,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              title,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+  
+  Widget _buildDashboardGrid(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Dashboard',
+          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+            color: AppColors.textPrimary,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        const SizedBox(height: 16),
+        GridView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            childAspectRatio: 0.85,
+          ),
+          itemCount: _getDashboardCardData().length,
+          itemBuilder: (context, index) {
+            final cardData = _getDashboardCardData()[index];
+            return _buildModernDashboardCard(context, cardData);
+          },
+        ),
+      ],
+    );
+  }
+
+  List<DashboardCardData> _getDashboardCardData() {
+    return [
+      DashboardCardData(
+        title: 'Attendance',
+        subtitle: 'Track daily attendance',
+        value: '95%',
+        icon: FontAwesomeIcons.calendarCheck,
+        color: const Color(0xFF10B981),
+        onTap: () {
+          // Navigate to attendance screen
+        },
+      ),
+      DashboardCardData(
+        title: 'Events',
+        subtitle: 'Upcoming activities',
+        value: '3 New',
+        icon: FontAwesomeIcons.calendar,
+        color: const Color(0xFFEC4899),
+        onTap: () {
+          // Navigate to events screen
+        },
+      ),
+      DashboardCardData(
+        title: 'Announcements',
+        subtitle: 'Important updates',
+        value: '2 New',
+        icon: FontAwesomeIcons.bullhorn,
+        color: const Color(0xFFF59E0B),
+        onTap: () {
+          // Navigate to announcements screen
+        },
+      ),
+      DashboardCardData(
+        title: 'Reports',
+        subtitle: 'Progress tracking',
+        value: 'View',
+        icon: FontAwesomeIcons.chartLine,
+        color: const Color(0xFF6366F1),
+        onTap: () {
+          // Navigate to reports screen
+        },
+      ),
+    ];
+   }
+
+  Widget _buildModernDashboardCard(BuildContext context, DashboardCardData cardData) {
+    return GestureDetector(
+      onTap: cardData.onTap,
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          boxShadow: [
+            BoxShadow(
+              color: cardData.color.withOpacity(0.1),
+              blurRadius: 20,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: cardData.color.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: FaIcon(
+                cardData.icon,
+                color: cardData.color,
+                size: 18,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              cardData.title,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: AppColors.textPrimary,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              cardData.subtitle,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+            ),
+            const Spacer(),
+            Row(
+              children: [
+                Text(
+                  cardData.value,
+                  style: Theme.of(context).textTheme.bodyLarge?.copyWith(
+                    color: cardData.color,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const Spacer(),
+                FaIcon(
+                  FontAwesomeIcons.arrowRight,
+                  color: cardData.color,
+                  size: 12,
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // _buildModernAttendanceCard removed - now using data-driven approach
+  
+  // _buildModernEventsCard removed - now using data-driven approach
+  
+  // _buildModernAnnouncementsCard removed - now using data-driven approach
+  
+  // _buildModernReportsCard removed - now using data-driven approach
+
+  Widget _buildStatCard(BuildContext context, String title, String value, IconData icon, Color color) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: color.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: color, size: 20),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            value,
+            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+              color: color,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            title,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppColors.textSecondary,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _getDashboardItems() {
+    return [
+      _buildQuickActionsCard(),
+      _buildAttendanceCard(),
+      _buildEventsCard(),
+      _buildAnnouncementsCard(),
+    ];
+  }
+
+  Widget _buildQuickActionsCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            AppColors.primaryAccent,
+            AppColors.primaryAccent.withOpacity(0.8),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryAccent.withOpacity(0.3),
+            blurRadius: 12,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.2),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const FaIcon(FontAwesomeIcons.bolt, color: Colors.white, size: 16),
+              ),
+              const SizedBox(width: 12),
+              const Text(
+                'Quick Actions',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: _buildActionButton(
+                  'Add\nChild',
+                  FontAwesomeIcons.userPlus,
+                  Colors.white.withOpacity(0.2),
+                  Colors.white,
+                  onAddChild,
+                  useFontAwesome: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildActionButton(
+                  'Report\nAbsence',
+                  FontAwesomeIcons.userClock,
+                  Colors.white.withOpacity(0.2),
+                  Colors.white,
+                  onReportAbsence,
+                  useFontAwesome: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildActionButton(
+                  'Manage\nChildren',
+                  FontAwesomeIcons.users,
+                  Colors.white.withOpacity(0.2),
+                  Colors.white,
+                  onChildManagement,
+                  useFontAwesome: true,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButton(String label, IconData icon, Color bgColor, Color textColor, VoidCallback onTap, {bool useFontAwesome = false}) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        decoration: BoxDecoration(
+          color: bgColor,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Column(
+          children: [
+            useFontAwesome
+                ? FaIcon(icon, color: textColor, size: 20)
+                : Icon(icon, color: textColor, size: 24),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: textColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAttendanceCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.green.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const FaIcon(FontAwesomeIcons.graduationCap, color: Colors.green, size: 16),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Attendance',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          if (children.isEmpty)
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.blue.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  FaIcon(FontAwesomeIcons.circleInfo, color: Colors.blue, size: 14),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Add children to track attendance',
+                      style: TextStyle(
+                        color: Colors.blue,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else
+            ...children.take(2).map((child) => Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    backgroundColor: Colors.green,
+                    radius: 12,
+                    child: Text(
+                      child.firstName[0].toUpperCase(),
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      child.firstName,
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.green.withOpacity(0.1),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: const Text(
+                      'Present',
+                      style: TextStyle(
+                        color: Colors.green,
+                        fontSize: 10,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )).toList(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildEventsCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.orange.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const FaIcon(FontAwesomeIcons.calendarDays, color: Colors.orange, size: 16),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Events',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.orange.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Sports Day',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 12,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'Tomorrow',
+                  style: TextStyle(
+                    color: Colors.orange,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAnnouncementsCard() {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withOpacity(0.1),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.purple.withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const FaIcon(FontAwesomeIcons.bullhorn, color: Colors.purple, size: 16),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Announcements',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.purple.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Row(
+              children: [
+                FaIcon(FontAwesomeIcons.circleInfo, color: Colors.purple, size: 14),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'School announcements will appear here',
+                    style: TextStyle(
+                      color: Colors.purple,
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+              
+
+  }
+
 
 class _GuardianEventsScreen extends StatelessWidget {
   final List<EventModel> events;

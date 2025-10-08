@@ -6,6 +6,7 @@ import 'theme/app_theme.dart';
 import 'screens/splash_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/auth_screen.dart';
+import 'screens/forgot_password_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/home/guardian_home_screen.dart';
 import 'screens/choose_role_screen.dart';
@@ -34,6 +35,7 @@ class MyApp extends StatelessWidget {
         '/onboarding': (context) => const OnboardingScreen(),
         '/choose_role': (context) => const ChooseRoleScreen(),
         '/auth': (context) => const AuthScreen(),
+        '/forgot-password': (context) => const ForgotPasswordScreen(),
         '/home': (context) {
           final args = ModalRoute.of(context)?.settings.arguments as String?;
           UserRole userRole;
