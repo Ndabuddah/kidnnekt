@@ -814,7 +814,7 @@ class _AddChildDialogState extends State<AddChildDialog> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : _addChild,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primaryAccent,
+                        backgroundColor: Colors.black,
                         foregroundColor: Colors.white,
                       ),
                       child: _isLoading

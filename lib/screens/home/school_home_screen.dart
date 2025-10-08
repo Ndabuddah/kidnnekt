@@ -12,6 +12,9 @@ import '../../widgets/modern_card.dart';
 import '../../widgets/responsive_layout.dart';
 import '../event/event_creation_screen.dart';
 import '../staff_requests_screen.dart';
+import '../settings_screen.dart';
+import '../support_screen.dart';
+import '../about_screen.dart';
 import '../../services/auth_service.dart';
 import '../../services/event_service.dart';
 import '../../services/notification_service.dart';
@@ -218,32 +221,56 @@ class _SchoolHomeScreenState extends State<SchoolHomeScreen> {
   }
 
   void _onSettings() {
-    // TODO: Navigate to settings screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Settings coming soon!')),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SettingsScreen(),
+      ),
     );
   }
 
   void _onSupport() {
-    // TODO: Navigate to support screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Support coming soon!')),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const SupportScreen(),
+      ),
     );
   }
 
   void _onAbout() {
-    // TODO: Navigate to about screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('About KidNekt coming soon!')),
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => const AboutScreen(),
+      ),
     );
   }
 
   void _onPrivacyPolicy() {
-    // TODO: Navigate to privacy policy screen
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Privacy Policy coming soon!')),
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Privacy Policy'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'This is where the Privacy Policy content would be displayed. '
+            'It would include information about how we collect, use, and protect user data, '
+            'compliance with privacy regulations, and user rights regarding their personal information.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
     );
   }
+
+
+
 
   @override
   Widget build(BuildContext context) {
